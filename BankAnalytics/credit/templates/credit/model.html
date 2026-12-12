@@ -1,0 +1,63 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Модель кредитного риска{% endblock %}
+{% block heading %}Модель кредитного риска (PD){% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:16px"><h2>Как устроена модель</h2>
+  <p class="muted">Поведенческая модель оценивает <b>PD</b>, вероятность того, что в ближайшие {{ horizon }} мес. по договору возникнет
+  просрочка {{ target_days }} дней и больше. Модель обучается на помесячной истории всех договоров: на первое число каждого месяца по графику
+  (core.v_loan_schedule) и фактическим платежам восстанавливаются дни просрочки, число пропущенных платежей и история просрочек за 12 месяцев.
+  Договоры с просрочкой 90+ дней уже в дефолте: им присваивается PD = 100 % и класс F.</p>
+  <p class="muted">Сравниваются три алгоритма. Перекрёстная проверка делит выборку <b>по договорам</b>: месяцы одного кредита не попадают одновременно
+  в обучение и в проверку. Лучший алгоритм по ROC-AUC строит оценку текущего портфеля. Балл: 600 при PD ≈ 2 %, каждые 40 баллов вдвое меняют шансы.
+  Ожидаемые потери EL = PD × LGD × EAD, где EAD - остаток долга, LGD - доля потерь при дефолте
+  (ипотека {{ lgd.LOAN_MORT|prob }}, автокредит {{ lgd.LOAN_CAR|prob }}, потребительский кредит {{ lgd_default|prob }}).</p>
+  <form method="post">{% csrf_token %}<button class="btn teal" data-confirm="Модель будет обучена заново и заменит текущую. Прогнозы на страницах пересчитаются. Это займёт от нескольких секунд до минуты." data-confirm-ok="Обучить">Обучить модель заново</button></form></div>
+{% if run %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="label">Лучший алгоритм</div><div class="value small">{{ run.best_algorithm }}</div>
+    <div class="delta muted">обучено {{ run.created_at|date:"d.m.Y H:i" }}</div></div>
+  <div class="card kpi"><div class="label">ROC-AUC / Gini</div><div class="value">{{ best.roc_auc }} / {{ best.gini }}</div>
+    <div class="delta muted">качество: {{ quality }}</div></div>
+  <div class="card kpi"><div class="label">Обучающая выборка</div><div class="value">{{ run.rows }}</div>
+    <div class="delta muted">{{ run.loans }} договоров, {{ run.train_from|date:"m.Y" }} - {{ run.train_to|date:"m.Y" }}</div></div>
+  <div class="card kpi"><div class="label">Случаев просрочки</div><div class="value">{{ run.positives }}</div>
+    <div class="delta muted">наблюдений по {{ run.positive_loans }} договорам</div></div>
+</div>
+{% if run.positive_loans < 20 %}<ul class="messages"><li class="warning">В истории всего {{ run.positive_loans }} договоров с просрочкой, поэтому оценки качества неустойчивы.
+  Модель надёжно выделяет повторные просрочки. Внезапный дефолт без предшествующих сигналов в платежах она предсказать не может.</li></ul>{% endif %}
+<div class="grid g2">
+  <div class="card"><h2>Сравнение алгоритмов</h2><div class="hint">метрики на перекрёстной проверке по договорам</div>
+    <table class="t"><tr><th>Алгоритм</th><th class="num">ROC-AUC</th><th class="num">Gini</th><th class="num">KS</th><th class="num">Brier</th></tr>
+    {% for name, m in results.items %}<tr {% if name == run.best_algorithm %}style="font-weight:600"{% endif %}><td>{{ name }}</td>
+    <td class="num">{{ m.roc_auc }}</td><td class="num">{{ m.gini }}</td><td class="num">{{ m.ks }}</td><td class="num">{{ m.brier }}</td></tr>{% endfor %}</table>
+    <p class="muted" style="font-size:12px">Gini = 2·AUC − 1, принятая в банках мера разделяющей силы скоринга. KS - наибольший разрыв между долями «плохих» и «хороших» договоров.
+    Brier - средняя квадратичная ошибка вероятности: чем меньше, тем точнее PD.</p>
+    <div class="chart" style="max-width:460px;margin-top:10px">{{ chart_roc|svg }}</div></div>
+  <div class="card"><h2>Важность признаков</h2><div class="hint">какие признаки сильнее всего влияют на оценку лучшей модели</div>
+    <div class="chart">{{ chart_imp|svg }}</div></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h2>Портфель по классам риска</h2><div class="hint">оценка на {{ run.calc_date|date:"d.m.Y" }}</div>
+    <div class="chart" style="max-width:420px">{{ chart_grades|svg }}</div>
+    <table class="t"><tr><th>Класс</th><th>PD</th><th class="num">Договоров</th><th class="num">EAD, ₽</th><th class="num">Средний PD</th><th class="num">EL, ₽</th></tr>
+    {% for g in grades %}<tr><td><b>{{ g.grade }}</b> · {{ g.name }}</td>
+      <td class="nowrap">{% if g.grade == "F" %}просрочка 90+{% elif g.grade == "E" %}от {{ g.lower|prob }}{% else %}{{ g.lower|prob }} - {{ g.upper|prob }}{% endif %}</td>
+      <td class="num">{{ g.n }}</td><td class="num">{{ g.ead|money:0 }}</td><td class="num">{{ g.avg_pd|prob }}</td><td class="num">{{ g.el|money:0 }}</td></tr>{% endfor %}</table></div>
+  <div class="card"><h2>Ожидаемые потери и резервы</h2><div class="hint">EL по модели против резервов, сформированных в mart.credit_risk</div>
+    <table class="t"><tr><th>Продукт</th><th class="num">Договоров</th><th class="num">EAD, ₽</th><th class="num">LGD</th><th class="num">EL, ₽</th><th class="num">Резерв, ₽</th><th class="num">Резерв / EL</th></tr>
+    {% for p in by_prod %}<tr><td>{{ p.name }}</td><td class="num">{{ p.n }}</td><td class="num">{{ p.ead|money:0 }}</td><td class="num">{{ p.lgd|prob }}</td>
+      <td class="num">{{ p.el|money:0 }}</td><td class="num">{{ p.reserve|money:0 }}</td>
+      <td class="num">{% if p.el %}{% widthratio p.reserve p.el 100 %} %{% else %}-{% endif %}</td></tr>{% endfor %}
+    <tr><td><b>Итого</b></td><td></td><td class="num"><b>{{ tot.ead|money:0 }}</b></td><td></td><td class="num"><b>{{ tot.el|money:0 }}</b></td>
+      <td class="num"><b>{{ tot.reserve|money:0 }}</b></td><td class="num"><b>{% if tot.el %}{% widthratio tot.reserve tot.el 100 %} %{% else %}-{% endif %}</b></td></tr></table>
+    <p class="muted">Если резерв меньше EL, сформированных резервов может не хватить на покрытие ожидаемых потерь. Резервы по правилам ЦБ зависят
+    от срока просрочки, а EL учитывает ещё и риск будущих просрочек по договорам, которые пока обслуживаются без нарушений.</p></div>
+</div>
+{% endif %}
+<div class="card" style="margin-top:16px"><h2>Журнал обучения</h2>
+<table class="t"><tr><th>Дата</th><th>Кто запустил</th><th>Алгоритм</th><th class="num">ROC-AUC</th><th class="num">Gini</th><th class="num">Наблюдений</th><th>Прогноз на</th></tr>
+{% for r in runs %}{% with m=r.metrics.results %}<tr><td>{{ r.created_at|date:"d.m.Y H:i" }}</td><td>{{ r.user }}</td><td>{{ r.best_algorithm }}</td>
+{% for name, x in m.items %}{% if name == r.best_algorithm %}<td class="num">{{ x.roc_auc }}</td><td class="num">{{ x.gini }}</td>{% endif %}{% endfor %}
+<td class="num">{{ r.rows }}</td><td>{{ r.calc_date|date:"d.m.Y" }}</td></tr>{% endwith %}
+{% empty %}<tr><td colspan="7" class="muted">Модель ещё не обучалась. Нажмите «Обучить модель заново» или выполните python manage.py train_credit_model</td></tr>{% endfor %}</table></div>
+{% endblock %}

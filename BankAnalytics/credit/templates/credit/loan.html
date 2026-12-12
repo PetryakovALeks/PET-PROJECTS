@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Договор {{ l.agreement_no }}{% endblock %}
+{% block heading %}Кредитный договор {{ l.agreement_no }}{% endblock %}
+{% block content %}
+<div class="grid g3">
+  <div class="card"><h2>Условия кредита</h2><dl class="props">
+    <dt>Заёмщик</dt><dd>{% if access.customers %}<a href="{% url 'customers:detail' l.client_id %}">{{ l.client.full_name }}</a>{% else %}{{ l.client.full_name }}{% endif %}</dd>
+    <dt>Продукт</dt><dd>{{ l.product.name }}</dd><dt>Филиал</dt><dd>{{ l.branch.name }}</dd>
+    <dt>Дата заключения</dt><dd>{{ l.signed_on|date:"d.m.Y" }}</dd><dt>Сумма</dt><dd>{{ l.amount|money }} ₽</dd>
+    <dt>Ставка</dt><dd>{{ l.rate|pct:2 }} годовых</dd><dt>Срок</dt><dd>{{ l.term_months }} мес.</dd>
+    <dt>Ежемесячный платёж</dt><dd><b>{{ annuity|money }} ₽</b></dd><dt>Переплата</dt><dd>{{ overpay|money }} ₽</dd>
+    <dt>Статус</dt><dd>{{ l.status|status_badge }}</dd></dl></div>
+  <div class="card"><h2>Исполнение на {{ rdate|date:"d.m.Y" }}</h2><dl class="props">
+    <dt>Должно быть оплачено</dt><dd>{{ due|money }} ₽</dd><dt>Оплачено фактически</dt><dd>{{ total_paid|money }} ₽</dd>
+    <dt>Платежей внесено</dt><dd>{{ pays|length }} из {{ sched|length }}</dd></dl></div>
+  <div class="card"><h2>Оценка риска</h2>{% if risk %}<dl class="props">
+    <dt>Скоринговый балл</dt><dd>{{ risk.score }}</dd><dt>Вероятность дефолта</dt><dd>{{ risk.pd|prob }}</dd>
+    <dt>Дней просрочки</dt><dd>{{ risk.overdue_days }}</dd><dt>Сумма просрочки</dt><dd>{{ risk.overdue_amount|money }} ₽</dd>
+    <dt>Резерв</dt><dd>{{ risk.reserve_amount|money }} ₽ ({{ risk.reserve_rate|pct:0 }})</dd></dl>
+    {% else %}<p class="muted">Договор закрыт, оценка не проводится</p>{% endif %}
+    {% if model_score %}<h2 style="margin-top:14px">Внутренняя модель PD</h2><div class="hint">на {{ model_score.calc_date|date:"d.m.Y" }}, просрочка {{ model_run.target_days }}+ дней в ближайшие {{ model_run.horizon }} мес.</div>
+    <dl class="props"><dt>PD модели</dt><dd><b>{{ model_score.pd|prob }}</b></dd><dt>Балл</dt><dd>{{ model_score.score }}</dd>
+    <dt>Класс риска</dt><dd>{{ model_score.grade|grade_badge }} {{ grade_name }}</dd>
+    <dt>Ожидаемые потери</dt><dd>{{ model_score.el|money }} ₽ (LGD {{ model_score.lgd|prob }})</dd></dl>{% endif %}</div>
+</div>
+{% if chart_pd %}<div class="card" style="margin-top:16px"><h2>Как менялся риск договора</h2>
+  <div class="hint">PD по внутренней модели на первое число каждого месяца и дни просрочки на эту дату</div><div class="chart">{{ chart_pd|svg }}</div></div>{% endif %}
+<div class="card" style="margin-top:16px"><h2>Плановые и фактические платежи нарастающим итогом</h2><div class="chart">{{ chart|svg }}</div></div>
+<div class="card" style="margin-top:16px"><h2>График платежей</h2><div class="hint">рассчитан представлением core.v_loan_schedule по условиям договора</div>
+<table class="t"><tr><th>№</th><th>Дата</th><th class="num">Платёж</th><th class="num">Проценты</th><th class="num">Основной долг</th><th class="num">Остаток</th></tr>
+{% for s in sched %}<tr><td>{{ s.pay_no }}</td><td>{{ s.pay_date|date:"d.m.Y" }}</td><td class="num">{{ s.payment|money }}</td><td class="num">{{ s.interest|money }}</td>
+<td class="num">{{ s.principal|money }}</td><td class="num">{{ s.rest_after|money }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

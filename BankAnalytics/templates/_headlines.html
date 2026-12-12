@@ -1,0 +1,4 @@
+{% load bankfmt %}{% if headlines %}<section class="headlines" aria-label="Главное">
+  <div class="hl-head"><h2>Главное</h2>{% fresh stamp_date computed_at %}</div>
+  <ul>{% for h in headlines %}<li class="hl-{{ h.tone }}">{{ h.text }}</li>{% endfor %}</ul>
+</section>{% endif %}

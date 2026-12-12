@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}KPI филиалов{% endblock %}
+{% block heading %}Ключевые показатели филиалов{% endblock %}
+{% block content %}
+<form class="filters" method="get" data-auto>
+  <div><label>Период</label><select name="period">{% for p in periods %}
+    <option value="{{ p|date:'Y-m-d' }}" {% if p == period %}selected{% endif %}>{{ p|date:"F Y" }}</option>{% endfor %}</select></div>
+  <div><label>Показатель для динамики</label><select name="kpi">{% for k in all_kpi %}
+    <option value="{{ k.kpi_code }}" {% if k.kpi_code == kpi_code %}selected{% endif %}>{{ k.name }}</option>{% endfor %}</select></div>
+  <div><label>Филиал для динамики</label><select name="branch"><option value="">все филиалы</option>{% for b in branch_list %}
+    <option value="{{ b.branch_id }}" {% if b.branch_id == branch_id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+  <div><button class="btn apply">Показать</button></div>
+</form>
+{% include "_headlines.html" %}
+<div class="grid">
+  <div class="card"><h2>Выполнение плана, % {{ period|asof }}</h2><div class="hint">зелёный - план выполнен, красный - отставание. Для оттока и NPL выполнение считается как план / факт</div>
+    <div class="chart">{{ chart_heat|svg }}</div></div>
+  <div class="card"><h2>Динамика и прогноз: {{ fc_name }}</h2>
+    <div class="hint">{{ branch_name }}. Прогноз на {{ fc_rows|length }} мес. методом экспоненциального сглаживания
+      ({{ fc.method }}, α = {{ fc.alpha }}{% if fc.beta %}, β = {{ fc.beta }}, φ = {{ fc.phi }}{% endif %}), средняя ошибка на истории {{ fc.mape|pct }}</div>
+    <div class="chart">{{ chart_dyn|svg }}</div>
+    {% if fc_rows %}<table class="t" style="margin-top:8px"><tr><th>Месяц</th><th class="num">Прогноз, {{ kpi_unit }}</th><th class="num">Интервал 95 %</th>
+      <th class="num">План (продолжение)</th><th class="num">Вероятность выполнения плана</th></tr>
+    {% for r in fc_rows %}<tr><td>{{ r.period|date:"F Y" }}</td><td class="num">{{ r.forecast|money }}</td>
+      <td class="num">{{ r.lo|money }} … {{ r.hi|money }}</td><td class="num">{{ r.plan|money }}</td>
+      <td class="num">{% if r.prob < 0.4 %}<span class="badge badge-red">{{ r.prob|prob }}</span>{% elif r.prob < 0.7 %}<span class="badge badge-amber">{{ r.prob|prob }}</span>{% else %}<span class="badge badge-green">{{ r.prob|prob }}</span>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+  </div>
+</div>
+<div class="card" style="margin-top:16px" id="warnings"><h2>Прогноз выполнения плана на {{ warn_month|date:"F Y" }}</h2>
+  <div class="hint">риск невыполнения высокий у {{ warn_high }} из {{ warns|length }} пар «филиал × показатель». План на следующий месяц продолжает
+    тренд последних планов, вероятность учитывает разброс прогноза. Отсортировано от самых проблемных</div>
+  <table class="t"><tr><th>Филиал</th><th>Показатель</th><th class="num">Последний факт</th><th class="num">Прогноз</th><th class="num">План</th>
+    <th class="num">Ожидаемое выполнение</th><th class="num">Вероятность выполнить план</th><th>Риск невыполнения</th></tr>
+  {% for w in warns %}<tr><td>{{ w.branch }}</td><td><a href="?kpi={{ w.kpi_code }}&branch={{ w.branch_id }}{% if period %}&period={{ period|date:'Y-m-d' }}{% endif %}">{{ w.kpi }}</a>, {{ w.unit }}</td>
+    <td class="num">{{ w.last_fact|money }}</td><td class="num">{{ w.forecast|money }}</td><td class="num">{{ w.plan|money }}</td>
+    <td class="num">{% if w.pct >= 100 %}<span class="up">{{ w.pct|pct }}</span>{% else %}<span class="down">{{ w.pct|pct }}</span>{% endif %}</td>
+    <td class="num">{{ w.prob|prob }}</td><td>{{ w.level|risk_badge }}</td></tr>{% endfor %}</table>
+</div>
+<div class="card" style="margin-top:16px"><h2>План / факт за {{ period|date:"F Y" }}</h2>
+<table class="t"><tr><th>Филиал</th><th>Показатель</th><th class="num">План</th><th class="num">Факт</th><th class="num">Выполнение</th></tr>
+{% for r in rows %}<tr><td>{{ r.branch }}</td><td>{{ r.kpi }}, {{ r.unit }}</td><td class="num">{{ r.plan_value|money }}</td>
+<td class="num">{{ r.fact_value|money }}</td><td class="num">{% if r.pct >= 100 %}<span class="up">{{ r.pct|pct }}</span>{% else %}<span class="down">{{ r.pct|pct }}</span>{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

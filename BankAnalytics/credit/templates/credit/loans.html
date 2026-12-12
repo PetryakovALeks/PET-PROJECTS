@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Кредитные договоры{% endblock %}
+{% block heading %}Кредитные договоры{% endblock %}
+{% block content %}
+<form class="filters" method="get" data-auto>
+  <div><label>Поиск</label><input name="q" value="{{ q }}" placeholder="номер договора или фамилия"></div>
+  <div><label>Статус</label><select name="status"><option value="">Все</option>{% for k, v in statuses %}
+    <option value="{{ k }}" {% if k == status %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <div><label>Филиал</label><select name="branch"><option value="">Все</option>{% for b in branches %}
+    <option value="{{ b.branch_id }}" {% if b.branch_id|stringformat:"s" == branch %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+  <div><button class="btn apply">Найти</button></div>
+</form>
+<div class="card"><table class="t"><tr><th>Договор</th><th>Заёмщик</th><th>Продукт</th><th>Дата</th><th class="num">Сумма</th>
+<th class="num">Ставка</th><th class="num">Срок</th><th>Статус</th><th class="num">Скоринг</th><th class="num">Просрочка, дн.</th></tr>
+{% for l, r in rows %}<tr><td><a href="{% url 'credit:loan' l.agreement_id %}">{{ l.agreement_no }}</a></td><td>{{ l.client.full_name }}</td>
+<td>{{ l.product.name }}</td><td>{{ l.signed_on|date:"d.m.Y" }}</td><td class="num">{{ l.amount|money:0 }}</td><td class="num">{{ l.rate|pct:2 }}</td>
+<td class="num">{{ l.term_months }} мес.</td><td>{{ l.status|status_badge }}</td><td class="num">{{ r.score|default:"-" }}</td><td class="num">{{ r.overdue_days|default:"-" }}</td></tr>{% endfor %}</table>
+<div class="pager">{% if page.has_previous %}<a class="btn light" href="?{% query_replace page=page.previous_page_number %}">← Назад</a>{% endif %}
+Страница {{ page.number }} из {{ page.paginator.num_pages }}
+{% if page.has_next %}<a class="btn light" href="?{% query_replace page=page.next_page_number %}">Вперёд →</a>{% endif %}</div></div>
+{% endblock %}

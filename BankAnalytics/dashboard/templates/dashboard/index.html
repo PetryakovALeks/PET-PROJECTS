@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Сводная панель{% endblock %}
+{% block heading %}Сводная панель{% endblock %}
+{% block content %}
+{% include "_headlines.html" %}
+<div class="grid g6" style="margin-bottom:16px">
+  <div class="card kpi"><div class="label">Клиентов</div><div class="value">{{ s.clients }}</div>
+    <div class="delta muted">новых за 90 дней: {{ s.new_clients }}</div></div>
+  <div class="card kpi"><div class="label">Активных клиентов</div><div class="value">{{ s.active_clients }}</div>
+    <div class="delta muted">на {{ s.features_date|date:"d.m.Y" }}</div></div>
+  <div class="card kpi"><div class="label">Остатки на счетах, ₽</div><div class="value">{{ s.balances|money:0 }}</div>
+    <div class="delta muted">открытых счетов: {{ s.accounts }}</div></div>
+  <div class="card kpi"><div class="label">Кредитный портфель, ₽</div><div class="value">{{ s.portfolio|money:0 }}</div>
+    <div class="delta muted">договоров: {{ s.loans }}</div></div>
+  <div class="card kpi"><div class="label">Доля NPL 90+</div><div class="value">{{ s.npl_share|pct }}</div>
+    <div class="delta down">резервы {{ s.reserves|money:0 }} ₽</div></div>
+  <div class="card kpi"><div class="label">Высокий риск оттока</div><div class="value">{{ s.high_risk }}</div>
+    <div class="delta">{% if access.churn %}<a href="{% url 'churn:risk_list' %}">список клиентов</a>{% endif %}</div></div>
+</div>
+<div class="grid g3" style="margin-bottom:16px">
+{% if warns %}<div class="card span2"><h2>Прогноз KPI: риск невыполнения плана в {{ warn_month|date:"F"|lower }}</h2>
+  <div class="hint">высокий риск у {{ warn_high }} из {{ warn_total }} пар «филиал × показатель», ниже самые проблемные</div>
+  <table class="t"><tr><th>Филиал</th><th>Показатель</th><th class="num">Прогноз</th><th class="num">План</th><th class="num">Вероятность выполнить план</th></tr>
+  {% for w in warns %}<tr><td>{{ w.branch }}</td><td>{{ w.kpi }}, {{ w.unit }}</td><td class="num">{{ w.forecast|money }}</td>
+    <td class="num">{{ w.plan|money }}</td><td class="num"><span class="badge badge-red">{{ w.prob|prob }}</span></td></tr>{% endfor %}</table>
+  <p><a href="{% url 'dashboard:kpi' %}#warnings">Все прогнозы по филиалам</a></p></div>{% endif %}
+  {% if events %}<div class="card feed{% if not warns %} span3{% endif %}"><h2>Последние события</h2>
+    <div class="hint">контакты с клиентами, выдачи кредитов, новые просрочки и падение активности</div>
+    <ol class="events">{% for e in events %}
+      <li class="ev ev-{{ e.kind }} ev-{{ e.tone }}">
+        <time datetime="{{ e.date|date:'Y-m-d' }}">{{ e.date|date:"j E"|lower }}</time>
+        <div>{% if e.href %}<a href="{{ e.href }}">{{ e.title }}</a>{% else %}<b>{{ e.title }}</b>{% endif %}<span>{{ e.text }}</span></div>
+      </li>{% endfor %}</ol>
+  </div>{% endif %}
+</div>
+<div class="grid g3">
+  <div class="card span2"><h2>Обороты по счетам клиентов {{ turnover_date|asof }}</h2><div class="hint">сумма зачислений и списаний по месяцам, ₽</div>
+    <div class="chart">{{ chart_turnover|svg }}</div></div>
+  <div class="card"><h2>Сегменты клиентов {{ s.features_date|asof }}</h2><div class="hint">по RFM-анализу на {{ s.features_date|date:"d.m.Y" }}</div>
+    <div class="chart donut">{{ chart_segments|svg }}</div></div>
+  <div class="card span2"><h2>Активные клиенты по месяцам {{ turnover_date|asof }}</h2><div class="hint">клиенты, совершившие 3 и более операций за месяц</div>
+    <div class="chart">{{ chart_active|svg }}</div></div>
+  <div class="card"><h2>Риск оттока {{ s.features_date|asof }}</h2><div class="hint">последний прогноз активной модели</div>
+    <div class="chart donut">{{ chart_risk|svg }}</div></div>
+  <div class="card span2"><h2>Кредитный портфель по филиалам {{ s.risk_date|asof }}</h2><div class="hint">остаток ссудной задолженности на {{ s.risk_date|date:"d.m.Y" }}, ₽</div>
+    <div class="chart">{{ chart_branches|svg }}</div></div>
+  <div class="card"><h2>Качество портфеля {{ s.risk_date|asof }}</h2>
+    <dl class="props">
+      <dt>Договоров</dt><dd>{{ s.loans }}</dd>
+      <dt>С просрочкой</dt><dd>{{ s.overdue_cnt }}</dd>
+      <dt>Сумма просрочки</dt><dd>{{ s.overdue_sum|money }} ₽</dd>
+      <dt>NPL 90+</dt><dd>{{ s.npl_cnt }} дог. ({{ s.npl_share|pct }})</dd>
+      <dt>Резервы (РВПС)</dt><dd>{{ s.reserves|money }} ₽</dd>
+    </dl>
+    {% if access.credit %}<p><a href="{% url 'credit:portfolio' %}">Подробнее о портфеле</a></p>{% endif %}
+  </div>
+</div>
+{% endblock %}

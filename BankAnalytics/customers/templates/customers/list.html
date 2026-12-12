@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Клиентская база{% endblock %}
+{% block heading %}Клиентская база{% endblock %}
+{% block content %}
+{% include "_client_filters.html" %}
+{% if f.group %}{% include "_client_groups.html" %}{% endif %}
+<div class="card"><h2>Найдено клиентов: {{ total }}</h2>
+{% if f.group %}<div class="hint">щёлкните по заголовку группы, чтобы свернуть или развернуть её</div>{% endif %}
+<table class="t"><tr>{% sort_th "name" "Клиент" %}{% sort_th "branch" "Филиал" %}{% sort_th "since" "Клиент с" %}{% sort_th "segment" "Сегмент" %}
+{% sort_th "age" "Возраст" True %}{% sort_th "products" "Продуктов" True %}{% sort_th "balance" "Средний остаток, ₽" True %}
+{% sort_th "recency" "Дней без операций" True %}{% sort_th "prob" "Вероятность оттока" %}<th>Риск</th></tr>
+{% for g in groups %}
+  {% if f.group %}<tbody class="grp" id="g{{ forloop.counter }}"><tr class="group-head"><td colspan="10"><b>{{ g.name }}</b>
+    <span class="muted">· {{ g.count }} кл. · средняя вероятность оттока {{ g.avg_prob|prob }} · высокий риск {{ g.high }}</span></td></tr>{% endif %}
+  {% for x in g.rows %}<tr><td><a href="{% url 'customers:detail' x.client_id %}">{{ x.name }}</a></td>
+    <td>{{ x.branch }}</td><td>{{ x.client_since|date:"d.m.Y" }}</td><td>{{ x.segment|default:"-" }}</td>
+    <td class="num">{{ x.age }}</td><td class="num">{{ x.products_cnt|default_if_none:"-" }}</td><td class="num">{{ x.avg_balance|money:0 }}</td>
+    <td class="num">{{ x.recency_days|default_if_none:"-" }}</td>
+    <td>{% if x.churn_prob is not None %}<div class="prob"><div class="bar risk-{{ x.risk_level }}"><span style="width:{% widthratio x.churn_prob 1 100 %}%"></span></div><span>{{ x.churn_prob|prob }}</span></div>{% else %}-{% endif %}</td>
+    <td>{{ x.risk_level|risk_badge }}</td></tr>{% endfor %}
+  {% if f.group %}</tbody>{% endif %}
+{% empty %}<tr><td colspan="10" class="muted">Ничего не найдено. Измените условия фильтра</td></tr>{% endfor %}
+</table>
+{% if page %}<div class="pager">{% if page.has_previous %}<a class="btn light" href="?{% query_replace page=page.previous_page_number %}">← Назад</a>{% endif %}
+Страница {{ page.number }} из {{ page.paginator.num_pages }}
+{% if page.has_next %}<a class="btn light" href="?{% query_replace page=page.next_page_number %}">Вперёд →</a>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

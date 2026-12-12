@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Кредитный калькулятор{% endblock %}
+{% block heading %}Кредитный калькулятор{% endblock %}
+{% block content %}
+<form class="filters card" method="get" data-auto data-keep-empty>
+  <div><label>Сумма кредита, ₽</label><input name="amount" value="{{ amount }}"></div>
+  <div><label>Ставка, % годовых</label><input name="rate" value="{{ rate }}" style="width:110px"></div>
+  <div><label>Срок, мес.</label><input name="term" value="{{ term }}" style="width:90px"></div>
+  <div><label>Дата выдачи</label><input type="date" name="start" value="{{ start }}"></div>
+  <div><button class="btn apply">Рассчитать</button></div>
+</form>
+{% if error %}<ul class="messages"><li class="error">{{ error }}</li></ul>{% endif %}
+{% if rows %}
+<div class="grid g4" style="margin:16px 0">
+  <div class="card kpi"><div class="label">Ежемесячный платёж</div><div class="value">{{ payment|money }} ₽</div></div>
+  <div class="card kpi"><div class="label">Всего выплат</div><div class="value">{{ total|money }} ₽</div></div>
+  <div class="card kpi"><div class="label">Переплата</div><div class="value">{{ overpay|money }} ₽</div></div>
+  <div class="card kpi"><div class="label">Ключевая ставка ЦБ</div><div class="value">{% for k in key_rate %}{{ k.rate|pct:2 }}{% endfor %}</div><div class="delta muted">{% for k in key_rate %}с {{ k.date_from|date:"d.m.Y" }}{% endfor %}</div></div>
+</div>
+<div class="card"><h2>Структура платежей</h2><div class="chart">{{ chart|svg }}</div></div>
+<div class="card" style="margin-top:16px"><table class="t"><tr><th>№</th><th>Дата</th><th class="num">Платёж</th><th class="num">Проценты</th><th class="num">Основной долг</th><th class="num">Остаток</th></tr>
+{% for r in rows %}<tr><td>{{ r.n }}</td><td>{{ r.date|date:"d.m.Y" }}</td><td class="num">{{ r.payment|money }}</td><td class="num">{{ r.interest|money }}</td><td class="num">{{ r.principal|money }}</td><td class="num">{{ r.rest|money }}</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

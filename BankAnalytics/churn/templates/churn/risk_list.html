@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Клиенты в зоне риска{% endblock %}
+{% block heading %}Клиенты в зоне риска оттока{% endblock %}
+{% block content %}
+{% include "_client_filters.html" %}
+{% if f.group %}{% include "_client_groups.html" %}{% endif %}
+<div class="card"><h2>Клиентов: {{ total }}</h2><div class="hint">свяжитесь с клиентом и зарегистрируйте результат контакта{% if f.group %}. Щёлкните по заголовку группы, чтобы свернуть её{% endif %}</div>
+<table class="t"><tr>{% sort_th "name" "Клиент" %}<th>Телефон</th>{% sort_th "branch" "Филиал" %}{% sort_th "segment" "Сегмент" %}
+{% sort_th "recency" "Дней без операций" True %}{% sort_th "frequency" "Операций за 90 дн." True %}{% sort_th "prob" "Вероятность" True %}
+<th>Риск</th><th>Почему в зоне риска</th>{% sort_th "contact" "Последний контакт" %}<th></th></tr>
+{% for g in groups %}
+  {% if f.group %}<tbody class="grp" id="g{{ forloop.counter }}"><tr class="group-head"><td colspan="11"><b>{{ g.name }}</b>
+    <span class="muted">· {{ g.count }} кл. · средняя вероятность оттока {{ g.avg_prob|prob }}</span></td></tr>{% endif %}
+  {% for r in g.rows %}<tr><td><a href="{% url 'customers:detail' r.client_id %}">{{ r.name }}</a></td><td class="nowrap">{{ r.phone|default:"-" }}</td>
+    <td>{{ r.branch }}</td><td>{{ r.segment|default:"-" }}</td><td class="num">{{ r.recency_days|default_if_none:"-" }}</td><td class="num">{{ r.frequency_90d|default_if_none:"-" }}</td>
+    <td class="num">{{ r.churn_prob|prob }}</td><td>{{ r.risk_level|risk_badge }}</td>
+    <td><div class="why">{% for x in r.reasons %}{% if not forloop.first %}<br>{% endif %}<b>+{{ x.effect|pp }}</b> {{ x.short }}{% empty %}-{% endfor %}</div></td>
+    <td>{{ r.last_contact|date:"d.m.Y"|default:"-" }}</td>
+    <td><a class="btn light" href="{% url 'churn:contact_new' %}?client={{ r.client_id }}">Контакт</a></td></tr>{% endfor %}
+  {% if f.group %}</tbody>{% endif %}
+{% empty %}<tr><td colspan="11" class="muted">Клиентов с такими условиями нет</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% load bankfmt %}{# Итоги по группам. Щелчок по строке группы прокручивает к её клиентам в таблице ниже #}
+<div class="card" style="margin-bottom:16px"><h2>Группы: {{ group_title|lower }}</h2>
+  <div class="hint">{{ groups|length }} групп{% if groups|length == 1 %}а{% elif groups|length < 5 %}ы{% endif %}, всего клиентов {{ total }}</div>
+  <table class="t"><tr><th>{{ group_title }}</th><th class="num">Клиентов</th><th>Доля</th><th class="num">Средняя вероятность оттока</th>
+    <th class="num">Высокий риск</th><th class="num">Активных</th><th class="num">Средний остаток, ₽</th></tr>
+  {% for g in groups %}<tr><td><a href="#g{{ forloop.counter }}">{{ g.name }}</a></td><td class="num">{{ g.count }}</td>
+    <td><div class="bar share" title="{{ g.share|pct }}"><span style="width:{{ g.share|floatformat:0 }}%"></span></div></td>
+    <td class="num">{{ g.avg_prob|prob }}</td><td class="num">{{ g.high }}</td><td class="num">{{ g.active_share|pct:0 }}</td>
+    <td class="num">{{ g.avg_balance|money:0 }}</td></tr>{% endfor %}</table>
+</div>

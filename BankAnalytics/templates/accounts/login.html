@@ -1,0 +1,26 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Вход - АИС банка</title>
+{% include "_theme_head.html" %}
+<link rel="stylesheet" href="{% static 'css/app.css' %}?v=32"></head>
+<body><div class="login-tools">{% include "_theme_toggle.html" %}</div><div class="login-wrap">
+  <aside class="login-side">
+    {% include "_brand.html" %}
+    <h2>Клиенты, отток и кредитный риск в одной системе</h2>
+    <ul>
+      <li><b>Клиенты</b><span>карточка, RFM-сегменты, история операций</span></li>
+      <li><b>Отток</b><span>прогноз модели, зона риска, кампании удержания</span></li>
+      <li><b>Кредиты</b><span>портфель, просрочка, резервы, калькулятор</span></li>
+      <li><b>Отчёты</b><span>выгрузка в Word и Excel</span></li>
+    </ul>
+    <div class="foot">Доступ к разделам зависит от роли сотрудника</div>
+  </aside>
+  <main class="login-main"><form class="login-card" method="post">{% csrf_token %}
+    <h1>Вход в систему</h1><p>Учётная запись сотрудника банка</p>
+    {% if form.errors %}<div class="notice error">Неверный логин или пароль</div>{% endif %}
+    <label for="id_username">Логин</label>
+    <input type="text" name="username" id="id_username" autocomplete="username" autofocus required>
+    <label for="id_password">Пароль</label>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+    <button class="btn">Войти</button>
+  </form></main>
+</div></body></html>

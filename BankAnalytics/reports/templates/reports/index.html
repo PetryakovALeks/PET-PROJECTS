@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Отчёты{% endblock %}
+{% block heading %}Выгрузка отчётов{% endblock %}
+{% block content %}
+<div class="grid g2">
+  {% if can_kpi %}<div class="card"><h2>Аналитическая справка для руководства</h2>
+    <p class="muted">Документ Word: клиентская база, сегменты, обороты, клиенты с высоким риском оттока, качество кредитного портфеля. Графики строятся автоматически.</p>
+    <a class="btn" href="{% url 'reports:management_word' %}">Скачать .docx</a></div>
+  <div class="card"><h2>KPI филиалов за месяц</h2><p class="muted">Таблица Excel с планом, фактом и процентом выполнения по каждому филиалу.</p>
+    <form method="get" action="{% url 'reports:kpi_excel' %}" class="filters"><select name="period">{% for p in periods %}
+      <option value="{{ p|date:'Y-m-d' }}">{{ p|date:"F Y" }}</option>{% endfor %}</select><button class="btn">Скачать .xlsx</button></form></div>{% endif %}
+  {% if can_churn %}<div class="card"><h2>Клиенты в зоне риска оттока</h2><p class="muted">Список для обзвона: контакты, филиал, признаки активности и вероятность ухода.</p>
+    <a class="btn" href="{% url 'reports:risk_excel' %}?level=HIGH">Высокий риск .xlsx</a>
+    <a class="btn light" href="{% url 'reports:risk_excel' %}?level=MEDIUM">Средний риск .xlsx</a></div>{% endif %}
+  {% if can_credit %}<div class="card"><h2>Кредитный портфель</h2><p class="muted">Все действующие договоры с остатком долга, скорингом, просрочкой и резервами, плюс сводные листы по филиалам и продуктам.</p>
+    <a class="btn" href="{% url 'reports:portfolio_excel' %}">Скачать .xlsx</a></div>{% endif %}
+</div>
+{% endblock %}

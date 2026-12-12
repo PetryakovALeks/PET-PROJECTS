@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load bankfmt %}
+{% block title %}Модели прогноза{% endblock %}
+{% block heading %}Модели прогнозирования финансовых показателей{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Данные и обучение</h2>
+  <p class="hint">В базе {{ history_months }} мес. истории. Обучение: ретро-проверка 7 моделей по каждому показателю
+    (12 срезов × горизонт 6 мес.) и обучение итоговых моделей на всей истории, около минуты.</p>
+  <form method="post" style="display:flex;gap:10px">{% csrf_token %}
+    <button class="btn light" name="action" value="load" data-confirm="История показателей будет загружена заново, текущие значения перезапишутся." data-confirm-ok="Загрузить">Загрузить историю показателей</button>
+    <button class="btn" name="action" value="train" data-confirm="Модели будут обучены заново по всем показателям, это займёт около минуты. Текущие прогнозы заменятся новыми." data-confirm-ok="Обучить">Обучить модели</button>
+  </form>
+</div>
+
+{% if table %}
+<div class="card" style="margin-top:16px">
+  <h2>Результаты последнего обучения</h2>
+  <p class="hint">Обучено {{ run.created_at|date:"d.m.Y H:i" }}, запустил {{ run.user }}. История {{ run.train_from|date:"m.Y" }} -
+    {{ run.train_to|date:"m.Y" }}, {{ run.observations }} обучающих примеров на показатель. Выигрыш - насколько ошибка лучшей
+    модели меньше ошибки сезонной наивной модели.</p>
+  <table class="t">
+    <tr><th>Показатель</th><th>Лучшая модель</th><th class="num">MAPE</th><th class="num">MAE</th>
+      <th class="num">MAPE наивной</th><th class="num">Выигрыш</th></tr>
+    {% for r in table %}
+    <tr><td><a href="?code={{ r.ind.code }}">{{ r.ind.name }}</a></td><td>{{ r.run.best_model }}</td>
+      <td class="num">{{ r.best.mape|pct:2 }}</td><td class="num">{{ r.best.mae|money:0 }}</td>
+      <td class="num">{% if r.naive %}{{ r.naive.mape|pct:2 }}{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td class="num">{% if r.gain is not None %}{{ r.gain|pct:0 }}{% else %}<span class="muted">-</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+{% if run %}
+<div class="card" style="margin-top:16px">
+  <h2>Подробно: {{ ind.name|lower }}</h2>
+  <form class="filters" method="get">
+    <div><label>Показатель</label><select name="code" onchange="this.form.submit()">
+      {% for i in inds %}<option value="{{ i.code }}" {% if i.code == code %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+    </select></div>
+  </form>
+  <div class="grid g2">
+    <div><h2>Ошибка моделей (MAPE)</h2><div class="chart">{{ chart_mape|svg }}</div></div>
+    <div><h2>Ошибка по шагам горизонта</h2><div class="chart">{{ chart_h|svg }}</div></div>
+  </div>
+  <h2 style="margin-top:14px">Ретро-проверка: факт и прогноз на месяц вперёд</h2>
+  <div class="chart">{{ chart_bt|svg }}</div>
+  {% if chart_imp %}
+  <div class="grid g2" style="margin-top:14px">
+    <div><h2>Важность признаков (лес и бустинг)</h2><div class="chart">{{ chart_imp|svg }}</div></div>
+    <div><h2>Обучение нейронной сети</h2><div class="chart">{{ chart_loss|svg }}</div></div>
+  </div>
+  {% endif %}
+  <table class="t" style="margin-top:14px">
+    <tr><th>Модель</th><th class="num">MAPE</th><th class="num">MAE</th><th class="num">RMSE</th>
+      <th class="num">MAPE h=1</th><th class="num">MAPE h=6</th></tr>
+    {% for name, m in metrics %}
+    <tr><td>{% if name == run.best_model %}<b>{{ name }}</b>{% else %}{{ name }}{% endif %}</td>
+      <td class="num">{{ m.mape|pct:2 }}</td><td class="num">{{ m.mae|money:0 }}</td><td class="num">{{ m.rmse|money:0 }}</td>
+      <td class="num">{{ m.mape_h|first|pct:2 }}</td><td class="num">{{ m.mape_h|last|pct:2 }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% else %}
+<div class="notice">Модели ещё не обучались. Загрузите историю показателей и нажмите «Обучить модели».</div>
+{% endif %}
+{% endblock %}

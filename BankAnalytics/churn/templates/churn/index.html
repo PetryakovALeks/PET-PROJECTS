@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Анализ оттока{% endblock %}
+{% block heading %}Анализ оттока клиентов{% endblock %}
+{% block content %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="label">Клиентов с прогнозом</div><div class="value">{{ total }}</div><div class="delta muted">на {{ fdate|date:"d.m.Y" }}</div></div>
+  <div class="card kpi"><div class="label">Высокий риск (≥ 60 %)</div><div class="value" style="color:var(--red)">{{ high }}</div></div>
+  <div class="card kpi"><div class="label">Средний риск (30-60 %)</div><div class="value" style="color:var(--amber)">{{ medium }}</div></div>
+  <div class="card kpi"><div class="label">Средняя вероятность оттока</div><div class="value">{{ avg|prob }}</div>
+    <div class="delta muted">модель: {{ model.algorithm }} {% if model.roc_auc %}(ROC-AUC {{ model.roc_auc }}){% endif %}</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Распределение вероятности оттока</h2><div class="hint">пунктиром показаны пороги среднего и высокого риска</div>
+    <div class="chart">{{ chart_hist|svg }}</div></div>
+  <div class="card"><h2>Средняя вероятность оттока по сегментам, %</h2><div class="hint">сегменты рассчитаны по RFM-показателям</div>
+    <div class="chart">{{ chart_segment|svg }}</div></div>
+  <div class="card"><h2>RFM-матрица клиентов</h2><div class="hint">число клиентов: давность последней операции и частота операций за 90 дней</div>
+    <div class="chart">{{ chart_rfm|svg }}</div></div>
+  <div class="card"><h2>Отток по филиалам</h2>
+    <table class="t"><tr><th>Филиал</th><th class="num">Клиентов</th><th class="num">Средняя вероятность</th><th class="num">Высокий риск</th></tr>
+    {% for r in by_branch %}<tr><td>{{ r.name }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.avg_prob|prob }}</td><td class="num">{{ r.high }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Когортный анализ активности</h2>
+  <div class="hint">доля клиентов когорты (по году прихода в банк), совершивших хотя бы одну операцию в месяце, %</div>
+  <div class="chart">{{ chart_cohort|svg }}</div></div>
+{% endblock %}

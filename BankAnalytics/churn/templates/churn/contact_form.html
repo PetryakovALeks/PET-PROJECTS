@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Контакт с клиентом{% endblock %}
+{% block heading %}Регистрация контакта с клиентом{% endblock %}
+{% block content %}
+<div class="grid g2">
+<form class="card" method="post">{% csrf_token %}<input type="hidden" name="client" value="{{ client.client_id }}">
+  <h2>{{ client.full_name }}</h2>
+  <div class="hint">{% if pred %}вероятность оттока {{ pred.churn_prob|prob }} на {{ pred.calc_date|date:"d.m.Y" }}{% endif %}</div>
+  {% if not form.current_campaign %}<div class="notice">Сейчас нет активной кампании удержания{% if form.last_campaign %}: последняя «{{ form.last_campaign }}» закончилась {{ form.last_campaign.end_date|date:"d.m.Y" }}{% endif %}. Контакт можно сохранить только с датой внутри периода кампании.</div>{% endif %}
+  {{ form.non_field_errors }}
+  {% for field in form %}<div class="form-row">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+  <button class="btn">Сохранить</button> <a class="btn light" href="{% url 'churn:risk_list' %}">Отмена</a>
+</form>
+<div class="card"><h2>Подсказка для менеджера</h2>
+  <p>Перед звонком откройте <a href="{% url 'customers:detail' client.client_id %}">карточку клиента</a>: там видно, когда клиент перестал пользоваться картой, какие у него продукты и остаток.</p>
+  <p>Результат контакта сохраняется в таблицу <code>mart.retention_contact</code> и потом используется для оценки эффективности кампании и переобучения модели.</p></div>
+</div>
+{{ form.campaign_periods|json_script:"camp-periods" }}
+<script>
+(function () {
+  const periods = JSON.parse(document.getElementById("camp-periods").textContent);
+  const camp = document.getElementById("id_campaign");
+  const date = document.getElementById("id_contact_date");
+  if (!camp || !date) return;
+  const today = new Date().toLocaleDateString("sv-SE"); // ГГГГ-ММ-ДД в локальном часовом поясе
+  function sync(adjust) {
+    const p = periods[camp.value];
+    date.min = p ? p[0] : "";
+    date.max = p ? p[1] : "";
+    if (!p || !adjust) return;
+    // Если дата пустая или вне периода — ставим сегодня, сдвинутое в границы кампании.
+    let v = date.value;
+    if (!v || v < p[0] || v > p[1]) {
+      v = today < p[0] ? p[0] : (today > p[1] ? p[1] : today);
+      date.value = v;
+    }
+  }
+  camp.addEventListener("change", () => sync(true));
+  sync(false);
+})();
+</script>
+{% endblock %}

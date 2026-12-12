@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Нет доступа{% endblock %}
+{% block heading %}Нет доступа{% endblock %}
+{% block content %}
+<div class="card"><h2>У вашей роли нет доступа к этому разделу</h2>
+<p class="muted">Разделы системы разграничены по ролям: руководство, риск-менеджер, менеджер по работе с клиентами, аналитик. Если доступ нужен, обратитесь к администратору.</p>
+<a class="btn" href="{% url 'dashboard:index' %}">На сводную панель</a></div>
+{% endblock %}

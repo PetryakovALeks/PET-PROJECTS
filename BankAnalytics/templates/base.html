@@ -1,0 +1,82 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}АИС банка{% endblock %}</title>
+  {% include "_theme_head.html" %}
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=32">
+  <script src="{% static 'js/filters.js' %}?v=2" defer></script>
+  <script src="{% static 'js/ui.js' %}?v=3" defer></script>
+  <script src="{% static 'js/select.js' %}?v=1" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Перейти к содержимому</a>
+<div class="layout">
+  <aside class="sidebar">
+    {% include "_brand.html" %}
+    {% with s=request.resolver_match.namespace u=request.resolver_match.url_name %}
+    <ul class="nav">
+      <li class="group">Обзор</li>
+      <li><a href="{% url 'dashboard:index' %}" class="{% if s == 'dashboard' and u == 'index' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z"/></svg><span>Сводная панель</span></a></li>
+      {% if access.kpi %}<li><a href="{% url 'dashboard:kpi' %}" class="{% if u == 'kpi' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>KPI филиалов</span></a></li>{% endif %}
+      {% if access.customers %}<li class="group">Клиенты</li>
+      <li><a href="{% url 'customers:list' %}" class="{% if s == 'customers' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg><span>Клиентская база</span></a></li>{% endif %}
+      {% if access.churn %}
+      <li><a href="{% url 'churn:index' %}" class="{% if s == 'churn' and u == 'index' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6 6 4-4 8 8M21 11v5h-5"/></svg><span>Анализ оттока</span></a></li>
+      <li><a href="{% url 'churn:risk_list' %}" class="{% if u == 'risk_list' or u == 'contact_new' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17h-19zM12 10v4.5M12 17.5v.1"/></svg><span>Клиенты в зоне риска</span></a></li>
+      <li><a href="{% url 'churn:campaigns' %}" class="{% if u == 'campaigns' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM16 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span>Кампании удержания</span></a></li>
+      {% endif %}
+      {% if access.churn_model %}
+      <li><a href="{% url 'churn:model' %}" class="{% if s == 'churn' and u == 'model' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a4 4 0 0 0-4 4v1a4 4 0 0 0-2 7.4V17a4 4 0 0 0 6 3.5A4 4 0 0 0 18 17v-1.6A4 4 0 0 0 16 8V7a4 4 0 0 0-4-4zM12 3v17.5"/></svg><span>Модель прогноза</span></a></li>
+      <li><a href="{% url 'churn:whatif' %}" class="{% if u == 'whatif' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Сценарий «что если»</span></a></li>
+      {% endif %}
+      {% if access.credit %}<li class="group">Кредиты</li>
+      <li><a href="{% url 'credit:portfolio' %}" class="{% if s == 'credit' and u == 'portfolio' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg><span>Кредитный портфель</span></a></li>
+      <li><a href="{% url 'credit:loans' %}" class="{% if u == 'loans' or u == 'loan' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></svg><span>Кредитные договоры</span></a></li>
+      {% if access.credit_model %}<li><a href="{% url 'credit:model' %}" class="{% if s == 'credit' and u == 'model' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM9 12l2 2 4-4"/></svg><span>Модель кредитного риска</span></a></li>{% endif %}
+      <li><a href="{% url 'credit:calculator' %}" class="{% if u == 'calculator' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 12h.1M12 12h.1M15.5 12h.1M8.5 16h.1M12 16h.1M15.5 16h.1"/></svg><span>Кредитный калькулятор</span></a></li>{% endif %}
+      {% if access.finance %}<li class="group">Финансы</li>
+      <li><a href="{% url 'finforecast:indicators' %}" class="{% if s == 'finforecast' and u == 'indicators' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.5"/></svg><span>Финансовые показатели</span></a></li>
+      <li><a href="{% url 'finforecast:forecast' %}" class="{% if s == 'finforecast' and u == 'forecast' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 3 8-9M14 6h6v6"/></svg><span>Прогноз и рекомендации</span></a></li>
+      {% if access.finance_model %}<li><a href="{% url 'finforecast:models' %}" class="{% if s == 'finforecast' and u == 'models' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/></svg><span>Модели прогноза</span></a></li>{% endif %}
+      {% endif %}
+      {% if access.reports %}<li class="group">Отчёты</li>
+      <li><a href="{% url 'reports:index' %}" class="{% if s == 'reports' %}active{% endif %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Выгрузка отчётов</span></a></li>{% endif %}
+      {% if user.is_staff %}<li><a href="{% url 'admin:index' %}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Администрирование</span></a></li>{% endif %}
+    </ul>
+    {% endwith %}
+    <div class="side-foot">
+      {% if data_date %}<div>Данные на <b>{{ data_date|date:"d.m.Y" }}</b></div>{% endif %}
+      <div><span class="live"></span>база bank_ais · PostgreSQL</div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div>
+        {% with s=request.resolver_match.namespace %}<div class="crumb">{% if s == "dashboard" %}Обзор{% elif s == "customers" or s == "churn" %}Клиенты{% elif s == "credit" %}Кредиты{% elif s == "finforecast" %}Финансы{% elif s == "reports" %}Отчёты{% else %}BankAnalytics{% endif %}</div>{% endwith %}
+        <h1>{% block heading %}{% endblock %}</h1>
+      </div>
+      <div class="top-tools">
+        {% include "_theme_toggle.html" %}
+        <details class="usermenu">
+          <summary class="user" aria-label="Меню пользователя"><span class="avatar">{{ user.username|slice:":2"|upper }}</span>
+            <b>{{ user.get_full_name|default:user.username }}</b>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <div class="menu glass-pop">
+            <div class="menu-head"><b>{{ user.get_full_name|default:user.username }}</b>
+              <span>{{ user.username }}{% if roles %} · {{ roles|join:", " }}{% endif %}</span></div>
+            {% if user.is_staff %}<a class="menu-item" href="{% url 'admin:index' %}">Администрирование</a>{% endif %}
+            <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+              <button class="menu-item danger">Выйти из системы</button></form>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div class="content" id="main" tabindex="-1">
+      {% if messages %}<ul class="messages">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+</body>
+</html>

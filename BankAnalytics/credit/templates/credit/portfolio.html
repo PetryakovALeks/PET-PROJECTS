@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Кредитный портфель{% endblock %}
+{% block heading %}Кредитный портфель{% endblock %}
+{% block content %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="label">Остаток ссудной задолженности</div><div class="value">{{ s.portfolio|money:0 }} ₽</div><div class="delta muted">{{ s.loans }} действующих договоров</div></div>
+  <div class="card kpi"><div class="label">Просроченная задолженность</div><div class="value" style="color:var(--red)">{{ s.overdue_sum|money:0 }} ₽</div><div class="delta muted">договоров с просрочкой: {{ s.overdue_cnt }}</div></div>
+  <div class="card kpi"><div class="label">Доля NPL 90+</div><div class="value">{{ s.npl_share|pct }}</div><div class="delta muted">{{ s.npl_cnt }} договоров</div></div>
+  <div class="card kpi"><div class="label">Резервы на возможные потери</div><div class="value">{{ s.reserves|money:0 }} ₽</div><div class="delta muted">на {{ s.risk_date|date:"d.m.Y" }}</div></div>
+</div>
+<div class="grid g3">
+  <div class="card"><h2>Договоры по сроку просрочки</h2><div class="hint">число договоров, дней просрочки</div><div class="chart">{{ chart_buckets|svg }}</div></div>
+  <div class="card"><h2>Распределение скоринговых баллов</h2><div class="hint">чем выше балл, тем надёжнее заёмщик</div><div class="chart">{{ chart_scores|svg }}</div></div>
+  <div class="card"><h2>Портфель по продуктам, ₽</h2><div class="chart">{{ chart_product|svg }}</div>
+    <table class="t">{% for r in by_product %}<tr><td>{{ r.name }}</td><td class="num">{{ r.loans }} дог.</td><td class="num">{{ r.rest|money:0 }}</td></tr>{% endfor %}</table></div>
+</div>
+{% if run %}<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h2>Внутренняя модель PD</h2><div class="hint">оценка на {{ run.calc_date|date:"d.m.Y" }}, алгоритм «{{ run.best_algorithm }}»</div>
+    <dl class="props"><dt>Ожидаемые потери (EL)</dt><dd><b>{{ el|money:0 }} ₽</b> · {{ el_share|pct }} портфеля</dd>
+    <dt>Резервы (mart.credit_risk)</dt><dd>{{ s.reserves|money:0 }} ₽</dd>
+    <dt>Покрытие EL резервами</dt><dd>{% if el %}{% widthratio s.reserves el 100 %} %{% else %}-{% endif %}</dd></dl>
+    {% if access.credit_model %}<p><a href="{% url 'credit:model' %}">Классы риска и качество модели</a></p>{% endif %}</div>
+  <div class="card"><h2>Ранние сигналы</h2><div class="hint">просрочки сейчас нет, но модель относит договор к классу C и хуже</div>
+    <table class="t"><tr><th>Договор</th><th>Заёмщик</th><th class="num">PD</th><th class="num">Балл</th><th>Класс</th><th class="num">EL, ₽</th></tr>
+    {% for x, l in early %}<tr><td><a href="{% url 'credit:loan' x.agreement_id %}">{{ l.agreement_no }}</a></td><td>{{ l.client.full_name }}</td>
+      <td class="num">{{ x.pd|prob }}</td><td class="num">{{ x.score }}</td><td>{{ x.grade|grade_badge }}</td><td class="num">{{ x.el|money:0 }}</td></tr>
+    {% empty %}<tr><td colspan="6" class="muted">Договоров без просрочки с повышенным риском нет</td></tr>{% endfor %}</table></div>
+</div>{% endif %}
+<div class="card" style="margin-top:16px"><h2>Проблемные договоры</h2><div class="hint">договоры с просрочкой на {{ s.risk_date|date:"d.m.Y" }}, отсортированы по сроку просрочки</div>
+<table class="t"><tr><th>Договор</th><th>Заёмщик</th><th>Филиал</th><th class="num">Остаток долга</th><th class="num">Дней просрочки</th>
+<th class="num">Сумма просрочки</th><th class="num">Скоринг</th><th class="num">PD</th>{% if run %}<th class="num">PD модели</th>{% endif %}<th class="num">Резерв</th></tr>
+{% for r in problem %}<tr><td><a href="{% url 'credit:loan' r.agreement_id %}">{{ r.agreement_no }}</a></td><td>{{ r.client }}</td><td>{{ r.branch }}</td>
+<td class="num">{{ r.rest|money }}</td><td class="num">{% if r.overdue_days > 90 %}<span class="badge badge-red">{{ r.overdue_days }}</span>{% else %}{{ r.overdue_days }}{% endif %}</td>
+<td class="num">{{ r.overdue_amount|money }}</td><td class="num">{{ r.score }}</td><td class="num">{{ r.pd|prob }}</td>{% if run %}<td class="num">{{ r.model.pd|prob }}</td>{% endif %}
+<td class="num">{{ r.reserve_amount|money }} ({{ r.reserve_rate|pct:0 }})</td></tr>{% endfor %}</table></div>
+{% endblock %}

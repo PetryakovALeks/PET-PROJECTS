@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Модель прогноза{% endblock %}
+{% block heading %}Модель прогнозирования оттока{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:16px"><h2>Обучение модели</h2>
+  <p class="muted">Модель обучается на признаках клиентов на предпоследнюю дату расчёта. Целевой признак - ушёл ли клиент за следующие 30 дней (не сделал ни одной операции).
+  Сравниваются три алгоритма с перекрёстной проверкой на 5 блоках, лучший по ROC-AUC сохраняется и строит прогноз на последнюю дату.</p>
+  <form method="post">{% csrf_token %}<button class="btn teal" data-confirm="Модель будет обучена заново и заменит текущую. Прогнозы на страницах пересчитаются. Это займёт от нескольких секунд до минуты." data-confirm-ok="Обучить">Обучить модель заново</button></form></div>
+{% if run %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="card kpi"><div class="label">Лучший алгоритм</div><div class="value small">{{ run.best_algorithm }}</div></div>
+  <div class="card kpi"><div class="label">Обучающая выборка</div><div class="value">{{ run.rows }}</div><div class="delta muted">признаки на {{ run.train_date|date:"d.m.Y" }}</div></div>
+  <div class="card kpi"><div class="label">Доля ушедших в выборке</div><div class="value">{{ run.churn_share|prob }}</div></div>
+  <div class="card kpi"><div class="label">Прогноз построен на</div><div class="value">{{ run.predict_date|date:"d.m.Y" }}</div><div class="delta muted">обучено {{ run.created_at|date:"d.m.Y H:i" }}</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Сравнение алгоритмов</h2><div class="hint">метрики на перекрёстной проверке, порог 0,5</div>
+    <table class="t"><tr><th>Алгоритм</th><th class="num">ROC-AUC</th><th class="num">Точность</th><th class="num">Полнота</th><th class="num">F1</th></tr>
+    {% for name, m in results.items %}<tr {% if name == run.best_algorithm %}style="font-weight:600"{% endif %}><td>{{ name }}</td>
+    <td class="num">{{ m.roc_auc }}</td><td class="num">{{ m.precision }}</td><td class="num">{{ m.recall }}</td><td class="num">{{ m.f1 }}</td></tr>{% endfor %}</table>
+    <div class="chart" style="max-width:460px;margin-top:10px">{{ chart_roc|svg }}</div></div>
+  <div class="card"><h2>Важность признаков</h2><div class="hint">какие признаки сильнее всего влияют на прогноз лучшей модели</div>
+    <div class="chart">{{ chart_imp|svg }}</div>
+    <p class="muted" style="font-size:12px">Важность показывает влияние признака в среднем по всем клиентам. Объяснение по конкретному клиенту
+    («почему такой прогноз») есть в карточке клиента и в списке клиентов в зоне риска. Для каждого признака считается, насколько изменилась бы
+    вероятность ухода, если бы он был как у типичного клиента (медиана обучающей выборки).</p></div>
+</div>
+{% endif %}
+<div class="card" style="margin-top:16px"><h2>Версии моделей в mart.churn_model</h2>
+<table class="t"><tr><th>ID</th><th>Название</th><th>Версия</th><th>Алгоритм</th><th>Обучена</th><th class="num">ROC-AUC</th><th>Активна</th></tr>
+{% for m in models %}<tr><td>{{ m.model_id }}</td><td>{{ m.name }}</td><td>{{ m.version }}</td><td>{{ m.algorithm }}</td><td>{{ m.trained_on|date:"d.m.Y" }}</td>
+<td class="num">{{ m.roc_auc|default:"-" }}</td><td>{% if m.is_active %}<span class="badge badge-green">да</span>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endblock %}

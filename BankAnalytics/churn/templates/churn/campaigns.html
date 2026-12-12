@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Кампании удержания{% endblock %}
+{% block heading %}Кампании удержания{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:16px"><h2>Кампании</h2>
+<table class="t"><tr><th>Кампания</th><th>Период</th><th>Предложение</th><th class="num">Контактов</th><th class="num">Приняли</th>
+<th class="num">Отказались</th><th class="num">Не дозвонились</th><th class="num">Конверсия</th></tr>
+{% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.start_date|date:"d.m" }} - {{ r.end_date|date:"d.m.Y" }}</td><td>{{ r.offer }}</td>
+<td class="num">{{ r.contacts }}</td><td class="num">{{ r.accepted }}</td><td class="num">{{ r.declined }}</td><td class="num">{{ r.no_answer }}</td>
+<td class="num">{% if r.contacts %}{% widthratio r.accepted r.contacts 100 %} %{% else %}-{% endif %}</td></tr>{% endfor %}</table></div>
+<div class="grid g2">
+  <div class="card"><h2>Активность после контакта, %</h2><div class="hint">доля клиентов, совершивших операцию в течение 14 дней после контакта</div>
+    <div class="chart">{{ chart_effect|svg }}</div></div>
+  <div class="card"><h2>Каналы связи</h2><div class="hint">сколько контактов было и сколько клиентов приняли предложение</div>
+    <div class="chart">{{ chart_channels|svg }}</div></div>
+</div>
+{% endblock %}

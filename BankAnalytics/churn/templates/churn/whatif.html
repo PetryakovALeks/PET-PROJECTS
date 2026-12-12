@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% load bankfmt %}
+{% block title %}Сценарий «что если»{% endblock %}
+{% block heading %}Сценарий «что если»{% endblock %}
+{% block content %}
+<div class="grid g2">
+<form class="card" method="post">{% csrf_token %}<h2>Признаки клиента</h2>
+  <div class="hint">измените значения и посмотрите, как меняется вероятность ухода</div>
+  <div class="grid g2" style="gap:0 14px">{% for field in form %}<div class="form-row">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}</div>
+  <button class="btn">Рассчитать</button></form>
+<div class="card"><h2>Результат</h2>
+  {% if result %}<div class="kpi"><div class="label">Вероятность оттока</div><div class="value">{{ result.prob|prob }}</div></div>
+  <p>{{ result.level|risk_badge }}</p>
+  {% if result.chart %}<h2 style="margin-top:14px">Почему такая вероятность</h2>
+  <div class="hint">вклад каждого признака по сравнению с типичным клиентом банка, п.п.</div><div class="chart">{{ result.chart|svg }}</div>{% endif %}
+  {% if result.tips %}<h2 style="margin-top:12px">Что предложить такому клиенту</h2><ul class="reasons">{% for t in result.tips %}<li><span>{{ t }}</span></li>{% endfor %}</ul>{% endif %}
+  <p class="muted">Расчёт выполнен моделью «{{ run.best_algorithm }}», обученной {{ run.created_at|date:"d.m.Y H:i" }}.</p>
+  {% else %}<p class="muted">Заполните признаки и нажмите «Рассчитать».{% if not run %} Модель ещё не обучена.{% endif %}</p>{% endif %}
+  <p class="muted">Инструмент помогает понять, как модель «думает»: например, если увеличить число дней без операций с 10 до 60, вероятность ухода заметно вырастет.</p></div>
+</div>
+{% endblock %}

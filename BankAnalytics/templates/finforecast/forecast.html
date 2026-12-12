@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load bankfmt %}
+{% block title %}Прогноз финансовых показателей{% endblock %}
+{% block heading %}Прогноз и рекомендации{% endblock %}
+{% block content %}
+{% if empty %}
+  <div class="notice">Справочник показателей пуст. Загрузите историю в разделе «Модели прогноза».</div>
+{% else %}
+<form class="filters" method="get">
+  <div><label>Показатель</label><select name="code">
+    {% for t in targets %}<option value="{{ t.code }}" {% if t.code == code %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select></div>
+  <div><label>Горизонт</label><select name="h">
+    <option value="3" {% if horizon == 3 %}selected{% endif %}>3 месяца</option>
+    <option value="6" {% if horizon == 6 %}selected{% endif %}>6 месяцев</option>
+    <option value="12" {% if horizon == 12 %}selected{% endif %}>12 месяцев</option>
+  </select></div>
+  <div><label>Сценарий ключевой ставки</label><select name="scenario">
+    {% for k, name in scenarios %}<option value="{{ k }}" {% if k == scenario %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select></div>
+  <div><label>Ставка к концу горизонта, %</label><input name="rate" size="6" value="{{ rate|default_if_none:'' }}" placeholder="12,0"></div>
+  <button class="btn">Построить прогноз</button>
+</form>
+
+{% if fc %}<div class="page-stamp">{% fresh fc_data_date computed_at "прогноз рассчитан" %}</div>{% endif %}
+{% if not fc %}
+  <div class="notice">Модели прогноза ещё не обучены. Аналитик запускает обучение в разделе
+    <a href="{% url 'finforecast:models' %}">«Модели прогноза»</a>.</div>
+{% else %}
+<div class="grid g4">
+  <div class="card kpi"><div class="label">Прогноз за {{ horizon }} мес., {{ ind.unit }}</div>
+    <div class="value">{{ total|money:0 }}</div><div class="delta muted">{{ ind.name }}</div></div>
+  <div class="card kpi"><div class="label">Модель прогноза</div><div class="value small">{{ best }}</div>
+    <div class="delta muted">{% if best_mape is not None %}MAPE на ретро-проверке {{ best_mape|pct:2 }}{% endif %}</div></div>
+  <div class="card kpi"><div class="label">Процентная маржа: сейчас → прогноз</div>
+    <div class="value small">{{ nim_now|pct:2 }} → {{ nim_fc|pct:2 }}</div><div class="delta muted">12 мес. / горизонт прогноза</div></div>
+  <div class="card kpi"><div class="label">Ключевая ставка в конце горизонта</div>
+    <div class="value">{{ fc.key_path|last|pct:2 }}</div><div class="delta muted">сценарий: {% for k, name in scenarios %}{% if k == scenario %}{{ name|lower }}{% endif %}{% endfor %}</div></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>{{ ind.name }}: факт и прогноз</h2>
+  <p class="hint">Жирная линия - прогноз лучшей по ретро-проверке модели с интервалом 95 %, пунктир - прогнозы
+    остальных моделей. Модели обучены {{ fc.trained_at|slice:":10" }}.</p>
+  <div class="chart">{{ chart|svg }}</div>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>Прогноз по месяцам</h2>
+    <table class="t">
+      <tr><th>Месяц</th><th class="num">Прогноз</th><th class="num">Интервал 95 %</th><th class="num">Год назад</th>
+        <th class="num">Изм.</th><th class="num">Ставка</th></tr>
+      {% for r in rows %}
+      <tr><td>{{ r.period|date:"F Y" }}</td><td class="num"><b>{{ r.value|money:0 }}</b></td>
+        <td class="num muted">{{ r.lo|money:0 }} … {{ r.hi|money:0 }}</td>
+        <td class="num">{{ r.ly|money:0 }}</td>
+        <td class="num {% if r.yoy > 0 %}up{% elif r.yoy < 0 %}down{% endif %}">{{ r.yoy|pct:1 }}</td>
+        <td class="num">{{ r.key|pct:2 }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h2>Качество моделей на ретро-проверке</h2>
+    <p class="hint">12 срезов, прогноз на 6 месяцев вперёд от каждого среза. Чем меньше ошибка, тем лучше.</p>
+    <table class="t">
+      <tr><th>Модель</th><th class="num">MAPE</th><th class="num">MAE</th><th class="num">RMSE</th></tr>
+      {% for name, m in metrics %}
+      <tr><td>{% if name == best %}<b>{{ name }}</b> <span class="badge badge-green">выбрана</span>{% else %}{{ name }}{% endif %}</td>
+        <td class="num">{{ m.mape|pct:2 }}</td><td class="num">{{ m.mae|money:0 }}</td><td class="num">{{ m.rmse|money:0 }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h2>Рекомендации экспертной подсистемы</h2>
+    <p class="hint">Сформированы базой продукционных правил по прогнозу всех показателей на {{ horizon }} мес.</p>
+    {% if recs %}
+    <ul class="reasons">
+      {% for r in recs %}<li><span class="badge {% if r.level == 'high' %}badge-red{% elif r.level == 'medium' %}badge-amber{% else %}badge-grey{% endif %}">{{ r.rule }}</span>
+        <span>{{ r.text }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="muted">По прогнозу нет условий, требующих действий: все показатели в пределах порогов.</p>{% endif %}
+    {% if derived %}<p class="muted" style="font-size:12px">Выявленные ситуации: {{ derived|join:", " }}.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Факты для логического вывода</h2>
+    <table class="t">
+      {% for name, v in facts %}<tr><td>{{ name }}</td><td class="num">{{ v|money:2 }}</td></tr>{% endfor %}
+    </table>
+    <details style="margin-top:10px"><summary class="muted">Ход логического вывода ({{ log|length }} правил сработало)</summary>
+      <ol style="font-size:12px;padding-left:18px">
+        {% for s in log %}<li><b>{{ s.rule }}</b>: ЕСЛИ {{ s.if }} ТО {{ s.then }}</li>{% endfor %}
+      </ol></details>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

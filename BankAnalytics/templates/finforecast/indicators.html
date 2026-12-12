@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load bankfmt %}
+{% block title %}Финансовые показатели{% endblock %}
+{% block heading %}Финансовые показатели банка{% endblock %}
+{% block content %}
+{% if empty %}
+  <div class="notice">История финансовых показателей ещё не загружена. Аналитик может загрузить её
+    в разделе <a href="{% url 'finforecast:models' %}">«Модели прогноза»</a>.</div>
+{% else %}
+<div class="grid g4">
+  <div class="card kpi"><div class="label">Процентная маржа (NIM), 12 мес.</div><div class="value">{{ nim|pct:2 }}</div>
+    <div class="delta muted">ЧПД / средний кредитный портфель</div></div>
+  <div class="card kpi"><div class="label">Доля расходов в доходах (CIR)</div><div class="value">{{ cir|pct:1 }}</div>
+    <div class="delta muted">опер. расходы / (ЧПД + комиссии)</div></div>
+  <div class="card kpi"><div class="label">Стоимость риска, % годовых</div><div class="value">{{ cor|pct:2 }}</div>
+    <div class="delta muted">резервы / средний портфель</div></div>
+  <div class="card kpi"><div class="label">Кредиты / средства клиентов (LTD)</div><div class="value">{{ ltd|pct:1 }}</div>
+    <div class="delta muted">на {{ period|date:"d.m.Y" }}</div></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Управленческая отчётность за {{ period|date:"F Y"|lower }}</h2>
+  <p class="hint">История с {{ first|date:"m.Y" }} по {{ period|date:"m.Y" }} ({{ months }} мес.), тыс. руб.
+    Для потоков (доходы, расходы, прибыль) приведена также сумма за последние 12 месяцев.</p>
+  <table class="t">
+    <tr><th>Показатель</th><th>Группа</th><th class="num">Месяц</th><th class="num">Тот же месяц год назад</th>
+      <th class="num">Изменение</th><th class="num">За 12 мес.</th><th class="num">к пред. 12 мес.</th></tr>
+    {% for r in table %}
+    <tr>
+      <td><a href="?code={{ r.ind.code }}">{{ r.ind.name }}</a>{% if r.ind.formula %}<div class="muted" style="font-size:12px">{{ r.ind.formula }}</div>{% endif %}</td>
+      <td class="muted">{{ r.ind.group }}</td>
+      <td class="num">{% if r.ind.kind == "rate" %}{{ r.last|pct:2 }}{% else %}{{ r.last|money:0 }}{% endif %}</td>
+      <td class="num">{% if r.ind.kind == "rate" %}{{ r.ly|pct:2 }}{% else %}{{ r.ly|money:0 }}{% endif %}</td>
+      <td class="num {% if r.yoy %}{% if r.yoy > 0 and r.ind.higher_is_better or r.yoy < 0 and not r.ind.higher_is_better %}up{% else %}down{% endif %}{% endif %}">{{ r.yoy|pct:1 }}</td>
+      <td class="num">{% if r.year is not None %}{{ r.year|money:0 }}{% else %}<span class="muted">-</span>{% endif %}</td>
+      <td class="num">{% if r.year_yoy is not None %}{{ r.year_yoy|pct:1 }}{% else %}<span class="muted">-</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Динамика: {{ ind.name|lower }}</h2>
+  <form class="filters" method="get" data-auto>
+    <div><label>Показатель</label><select name="code" onchange="this.form.submit()">
+      {% for i in inds %}<option value="{{ i.code }}" {% if i.code == code %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+    </select></div>
+    <noscript><button class="btn apply">Показать</button></noscript>
+  </form>
+  <div class="chart">{{ chart_history|svg }}</div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Эффективность: маржа, расходы, риск</h2>
+  <p class="hint">Скользящие 12 месяцев. Видно сжатие маржи весной 2022 года, когда ставки по вкладам выросли
+    раньше, чем доходность кредитного портфеля.</p>
+  <div class="chart">{{ chart_ratios|svg }}</div>
+</div>
+{% endif %}
+{% endblock %}

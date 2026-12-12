@@ -1,0 +1,41 @@
+{# Фильтр списка клиентов. Параметры: f - значения, risk_options - варианты уровня риска, extra - доп. кнопка #}
+<form class="filters" method="get" data-auto>
+  <div><label for="ff-q">Поиск</label><input id="ff-q" name="q" value="{{ f.q }}" placeholder="ФИО, телефон или номер счёта" style="width:250px"></div>
+  <div><label for="ff-branch">Филиал</label><select id="ff-branch" name="branch"><option value="">Все</option>{% for b in branches %}
+    <option value="{{ b.branch_id }}" {% if b.branch_id|stringformat:"s" == f.branch %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+  <div><label for="ff-segment">Сегмент</label><select id="ff-segment" name="segment"><option value="">Все</option>{% for s in segments %}
+    <option value="{{ s.segment_id }}" {% if s.segment_id|stringformat:"s" == f.segment %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+  <div><label for="ff-risk">Риск оттока</label><select id="ff-risk" name="risk">{% for k, label in risk_options %}
+    <option value="{{ k }}" {% if k == f.risk %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="group-by"><label for="ff-group">Группировать по</label><select id="ff-group" name="group"><option value="">без группировки</option>{% for k, label in group_options %}
+    <option value="{{ k }}" {% if k == f.group %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <input type="hidden" name="sort" value="{{ f.sort }}">
+  <div><button class="btn apply">Показать</button> <a class="btn light" href="?">Сбросить</a></div>
+  {% if extra_url %}<div data-sync><a class="btn light" href="{{ extra_url }}">{{ extra_label }}</a></div>{% endif %}
+
+  <details class="adv"{% if adv_count %} open{% endif %}>
+    <summary>Расширенный фильтр{% if adv_count %} <span class="count">{{ adv_count }}</span>{% endif %}</summary>
+    <div class="adv-grid">
+      <div><label for="ff-gender">Пол</label><select id="ff-gender" name="gender"><option value="">любой</option>
+        <option value="M" {% if f.gender == "M" %}selected{% endif %}>мужской</option>
+        <option value="F" {% if f.gender == "F" %}selected{% endif %}>женский</option></select></div>
+      <div><label for="ff-city">Город</label><select id="ff-city" name="city"><option value="">любой</option>{% for c in cities %}
+        <option {% if c == f.city %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+      <div><label for="ff-activity">Активность</label><select id="ff-activity" name="activity"><option value="">все</option>
+        <option value="1" {% if f.activity == "1" %}selected{% endif %}>активные</option>
+        <option value="0" {% if f.activity == "0" %}selected{% endif %}>неактивные (отток)</option></select></div>
+      <div><label for="ff-card">Карта</label><select id="ff-card" name="card"><option value="">не важно</option>
+        <option value="1" {% if f.card == "1" %}selected{% endif %}>есть</option>
+        <option value="0" {% if f.card == "0" %}selected{% endif %}>нет</option></select></div>
+      <div><label for="ff-contacted">Контакт по удержанию</label><select id="ff-contacted" name="contacted"><option value="">не важно</option>
+        <option value="1" {% if f.contacted == "1" %}selected{% endif %}>был</option>
+        <option value="0" {% if f.contacted == "0" %}selected{% endif %}>не было</option></select></div>
+      {% for key, label, kind, lo, hi in ranges %}
+      <div class="range"><label>{{ label }}</label>
+        <input type="{{ kind }}" name="{{ key }}_min" value="{{ lo }}" placeholder="от" aria-label="{{ label }} от">
+        <span>-</span>
+        <input type="{{ kind }}" name="{{ key }}_max" value="{{ hi }}" placeholder="до" aria-label="{{ label }} до"></div>
+      {% endfor %}
+    </div>
+  </details>
+</form>
